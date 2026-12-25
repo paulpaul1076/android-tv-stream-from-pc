@@ -1,0 +1,37 @@
+R_DEF: Internal format may change without notice
+local
+drawable focus_bg
+drawable ic_launcher
+drawable tv_banner
+id empty
+id list
+id meta
+id name
+id player_view
+id status
+id text
+id title
+layout activity_browse
+layout activity_connect
+layout activity_player
+layout item_media
+layout item_server
+string app_name
+string browsing
+string cancel
+string connect
+string empty_folder
+string enter_server_hint
+string enter_server_title
+string folder
+string last_used
+string load_error
+string manual_entry
+string n_servers
+string no_servers
+string playback_error
+string root
+string scanning
+string server_found
+style Theme.LanMovieTV
+style Theme.LanMovieTV.NoActionBar
