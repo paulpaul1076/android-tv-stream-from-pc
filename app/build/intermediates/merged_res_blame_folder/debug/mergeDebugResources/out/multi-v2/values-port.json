@@ -1,10 +1,10 @@
 {
     "logs": [
         {
-            "outputFile": "com.example.lantv.app-mergeDebugResources-33:/values-port/values-port.xml",
+            "outputFile": "com.example.lantv.app-mergeDebugResources-34:/values-port/values-port.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\wnwnn\\.gradle\\caches\\8.14.9\\transforms\\305f16ff3067d6a5adc178d683b4462a\\transformed\\appcompat-1.8.0\\res\\values-port\\values-port.xml",
+                    "source": "C:\\Users\\wnwnn\\.gradle\\caches\\8.14.9\\transforms\\8f114579af134707150b35bb6a33c538\\transformed\\appcompat-1.8.0\\res\\values-port\\values-port.xml",
                     "from": {
                         "startLines": "2",
                         "startColumns": "4",

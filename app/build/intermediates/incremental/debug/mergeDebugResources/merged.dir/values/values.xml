@@ -563,10 +563,12 @@
     <string name="call_notification_ongoing_text">Ongoing call</string>
     <string name="call_notification_screening_text">Screening an incoming call</string>
     <string name="cancel">Cancel</string>
+    <string name="confirm_remove">Are you sure you want to remove this connection?</string>
     <string name="connect">Connect</string>
     <string name="empty_folder">This folder is empty (or has no supported media)</string>
+    <string name="enter_alias_hint">Alias, e.g. Pavel\'s PC (optional)</string>
     <string name="enter_server_hint">IP or host name (e.g. 192.168.1.50 or 192.168.1.50:8765)</string>
-    <string name="enter_server_title">Connect to server</string>
+    <string name="enter_server_title">Add server</string>
     <string name="exo_controls_cc_disabled_description">Enable subtitles</string>
     <string name="exo_controls_cc_enabled_description">Disable subtitles</string>
     <string name="exo_controls_custom_playback_speed" translatable="false"><ns1:g example="1.05" id="playback_speed">%1$.2f</ns1:g>x</string>
@@ -620,17 +622,21 @@
     <string name="exo_track_unknown">Unknown</string>
     <string name="exo_track_unknown_name">Unknown (<ns1:g example="Frengligian" id="name">%1$s</ns1:g>)</string>
     <string name="folder">Folder</string>
-    <string name="last_used">Last used: %1$s (%2$s)</string>
     <string name="load_error">Could not load: %1$s</string>
     <string name="manual_entry">Enter address manually…</string>
     <string name="n_servers">%1$d servers found</string>
-    <string name="no_servers">No servers found yet. Make sure the PC server is running on the same network, or enter the address manually.</string>
+    <string name="no">No</string>
+    <string name="open">Open</string>
+    <string name="play_continue">Continue</string>
+    <string name="play_from_beginning">Play from beginning</string>
     <string name="playback_error">Playback failed: %1$s</string>
-    <string name="root">Root</string>
+    <string name="remove">Remove</string>
     <string name="scanning">Scanning for servers…</string>
     <string name="search_menu_title">Search</string>
     <string name="server_found">Found: %1$s at %2$s</string>
+    <string name="server_removed">Removed: %1$s</string>
     <string name="status_bar_notification_info_overflow">999+</string>
+    <string name="yes">Yes</string>
     <style name="AlertDialog.AppCompat" parent="Base.AlertDialog.AppCompat"/>
     <style name="AlertDialog.AppCompat.Light" parent="Base.AlertDialog.AppCompat.Light"/>
     <style name="Animation.AppCompat.Dialog" parent="Base.Animation.AppCompat.Dialog"/>

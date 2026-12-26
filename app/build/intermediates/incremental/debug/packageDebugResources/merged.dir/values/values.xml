@@ -3,20 +3,26 @@
     <string name="app_name">LAN Movie TV</string>
     <string name="browsing">Browsing: %1$s</string>
     <string name="cancel">Cancel</string>
+    <string name="confirm_remove">Are you sure you want to remove this connection?</string>
     <string name="connect">Connect</string>
     <string name="empty_folder">This folder is empty (or has no supported media)</string>
+    <string name="enter_alias_hint">Alias, e.g. Pavel\'s PC (optional)</string>
     <string name="enter_server_hint">IP or host name (e.g. 192.168.1.50 or 192.168.1.50:8765)</string>
-    <string name="enter_server_title">Connect to server</string>
+    <string name="enter_server_title">Add server</string>
     <string name="folder">Folder</string>
-    <string name="last_used">Last used: %1$s (%2$s)</string>
     <string name="load_error">Could not load: %1$s</string>
     <string name="manual_entry">Enter address manually…</string>
     <string name="n_servers">%1$d servers found</string>
-    <string name="no_servers">No servers found yet. Make sure the PC server is running on the same network, or enter the address manually.</string>
+    <string name="no">No</string>
+    <string name="open">Open</string>
+    <string name="play_continue">Continue</string>
+    <string name="play_from_beginning">Play from beginning</string>
     <string name="playback_error">Playback failed: %1$s</string>
-    <string name="root">Root</string>
+    <string name="remove">Remove</string>
     <string name="scanning">Scanning for servers…</string>
     <string name="server_found">Found: %1$s at %2$s</string>
+    <string name="server_removed">Removed: %1$s</string>
+    <string name="yes">Yes</string>
     <style name="Theme.LanMovieTV" parent="Theme.AppCompat">
         <item name="android:windowBackground">@android:color/black</item>
     </style>

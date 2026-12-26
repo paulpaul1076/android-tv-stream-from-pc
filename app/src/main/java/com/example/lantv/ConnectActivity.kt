@@ -2,20 +2,22 @@ package com.example.lantv
 
 import android.content.Intent
 import android.os.Bundle
-import android.text.InputType
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
-/** Landing screen: discovers LAN servers via UDP broadcast and allows manual address entry. */
+/** Landing screen: manages saved servers (with aliases), discovers LAN servers via UDP, and allows manual entry. */
 class ConnectActivity : AppCompatActivity() {
 
     private val discovered = mutableListOf<ServerInfo>()
+    private val saved = mutableListOf<ServerInfo>()
     private val rows = mutableListOf<ServerRow>()
     private lateinit var statusText: TextView
     private lateinit var adapter: ServerAdapter
@@ -30,14 +32,14 @@ class ConnectActivity : AppCompatActivity() {
 
         adapter = ServerAdapter(rows) { row ->
             when (row) {
-                is ServerRow.Server -> connect(row.server)
-                is ServerRow.LastUsed -> connect(row.server)
-                is ServerRow.Manual -> showManualEntry()
+                is ServerRow.Saved -> showSavedOptions(row.server)
+                is ServerRow.Discovered -> connect(row.server)
+                is ServerRow.Manual -> showAddServerDialog()
             }
         }
         list.adapter = adapter
 
-        Prefs.loadServer(this)?.let { rows.add(ServerRow.LastUsed(it)) }
+        saved.addAll(Prefs.loadSaved(this))
         rebuild()
 
         val helper = DiscoveryHelper(applicationContext)
@@ -54,12 +56,19 @@ class ConnectActivity : AppCompatActivity() {
     }
 
     private fun rebuild() {
-        rows.removeAll { it is ServerRow.Server }
-        rows.addAll(discovered.map { ServerRow.Server(it) })
-        rows.add(ServerRow.Manual)
+        rows.removeAll { it is ServerRow.Saved || it is ServerRow.Discovered }
+        // The manual entry row is permanent — make sure it exists exactly once, last.
+        if (rows.none { it is ServerRow.Manual }) rows.add(ServerRow.Manual)
+        // Saved servers come first (most recent first), then freshly discovered ones
+        // that are not already saved, then the manual entry row.
+        val insertAt = rows.indexOfFirst { it is ServerRow.Manual }
+        val newRows = saved.map<ServerInfo, ServerRow> { ServerRow.Saved(it) } +
+            discovered.filter { d -> saved.none { it.host == d.host } }
+                .map<ServerInfo, ServerRow> { ServerRow.Discovered(it) }
+        rows.addAll(insertAt, newRows)
         adapter.notifyDataSetChanged()
         statusText.text = when (discovered.size) {
-            0 -> getString(R.string.no_servers)
+            0 -> ""
             1 -> getString(R.string.server_found, discovered[0].name, discovered[0].host)
             else -> getString(R.string.n_servers, discovered.size)
         }
@@ -70,8 +79,38 @@ class ConnectActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** Options for a saved server: open it or remove it from the list. */
+    private fun showSavedOptions(server: ServerInfo) {
+        val options = arrayOf(getString(R.string.open), getString(R.string.remove))
+        AlertDialog.Builder(this)
+            .setTitle(server.name)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> connect(server)
+                    1 -> confirmRemove(server)
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmRemove(server: ServerInfo) {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.confirm_remove)
+            .setPositiveButton(R.string.yes) { _, _ -> removeSaved(server) }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun removeSaved(server: ServerInfo) {
+        saved.removeAll { it.host == server.host }
+        Prefs.saveSaved(this, saved)
+        rebuild()
+        Toast.makeText(this, getString(R.string.server_removed, server.name), Toast.LENGTH_SHORT).show()
+    }
+
     private fun connect(server: ServerInfo) {
-        Prefs.saveServer(this, server)
+        rememberServer(server)
         startActivity(Intent(this, BrowseActivity::class.java).apply {
             putExtra(BrowseActivity.EXTRA_HOST, server.host)
             putExtra(BrowseActivity.EXTRA_PORT, server.port)
@@ -79,26 +118,48 @@ class ConnectActivity : AppCompatActivity() {
         })
     }
 
-    private fun showManualEntry() {
-        val input = EditText(this).apply {
-            hint = getString(R.string.enter_server_hint)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            isSingleLine = true
-            Prefs.loadServer(this@ConnectActivity)?.let { setText(it.host) }
+    /** Adds the server to the saved list (or moves it to the top if already there) and persists it. */
+    private fun rememberServer(server: ServerInfo) {
+        val index = saved.indexOfFirst { it.host == server.host }
+        if (index >= 0) {
+            // Already saved: keep the user's alias (if any) and refresh the port.
+            val old = saved.removeAt(index)
+            val name = if (old.name != old.host) old.name else server.name
+            saved.add(0, ServerInfo(name = name, host = server.host, port = server.port))
+        } else {
+            saved.add(0, server)
         }
-        AlertDialog.Builder(this)
+        Prefs.saveSaved(this, saved)
+        rebuild()
+    }
+
+    /** Two-field dialog: address + optional alias. Wrapped in a ScrollView and resizes
+     *  above the soft keyboard instead of being overlapped by it. */
+    private fun showAddServerDialog() {
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_add_server, null)
+        val hostField = view.findViewById<EditText>(R.id.field_host)
+        val aliasField = view.findViewById<EditText>(R.id.field_alias)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.enter_server_title)
-            .setView(input)
+            .setView(view)
             .setPositiveButton(R.string.connect) { _, _ ->
-                val (host, port) = parseAddress(input.text.toString())
+                val (host, port) = parseAddress(hostField.text.toString())
                 if (host == null) {
-                    statusText.text = getString(R.string.load_error, input.text.toString())
+                    statusText.text = getString(R.string.load_error, hostField.text.toString())
                 } else {
-                    connect(ServerInfo(name = host, host = host, port = port))
+                    val alias = aliasField.text.toString().trim().ifEmpty { host }
+                    connect(ServerInfo(name = alias, host = host, port = port))
                 }
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .create()
+        dialog.show()
+        // Push the dialog up when the soft keyboard appears instead of hiding behind it.
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+        )
+        hostField.requestFocus()
     }
 
     /** Accepts "1.2.3.4", "1.2.3.4:8765", "http://1.2.3.4:8765/". Returns (host, port) or (null, 8765). */
@@ -116,8 +177,8 @@ class ConnectActivity : AppCompatActivity() {
 
 /** One row on the connect screen. */
 sealed class ServerRow {
-    class Server(val server: ServerInfo) : ServerRow()
-    class LastUsed(val server: ServerInfo) : ServerRow()
+    class Saved(val server: ServerInfo) : ServerRow()
+    class Discovered(val server: ServerInfo) : ServerRow()
     object Manual : ServerRow()
 }
 
@@ -137,8 +198,9 @@ class ServerAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val row = rows[position]
         holder.textView.text = when (row) {
-            is ServerRow.Server -> "${row.server.name} — ${row.server.host}:${row.server.port}"
-            is ServerRow.LastUsed -> "⟳ ${row.server.name} (${row.server.host}:${row.server.port})"
+            // Saved rows show only the alias — the user asked for aliases, not IPs.
+            is ServerRow.Saved -> row.server.name
+            is ServerRow.Discovered -> "${row.server.name} — ${row.server.host}:${row.server.port}"
             is ServerRow.Manual -> holder.textView.context.getString(R.string.manual_entry)
         }
         holder.textView.setOnClickListener { onClick(row) }

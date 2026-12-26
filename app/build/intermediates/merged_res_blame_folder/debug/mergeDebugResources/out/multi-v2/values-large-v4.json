@@ -1,10 +1,10 @@
 {
     "logs": [
         {
-            "outputFile": "com.example.lantv.app-mergeDebugResources-33:/values-large-v4/values-large-v4.xml",
+            "outputFile": "com.example.lantv.app-mergeDebugResources-34:/values-large-v4/values-large-v4.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\wnwnn\\.gradle\\caches\\8.14.9\\transforms\\305f16ff3067d6a5adc178d683b4462a\\transformed\\appcompat-1.8.0\\res\\values-large-v4\\values-large-v4.xml",
+                    "source": "C:\\Users\\wnwnn\\.gradle\\caches\\8.14.9\\transforms\\8f114579af134707150b35bb6a33c538\\transformed\\appcompat-1.8.0\\res\\values-large-v4\\values-large-v4.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9,10",
                         "startColumns": "4,4,4,4,4,4,4,4,4",

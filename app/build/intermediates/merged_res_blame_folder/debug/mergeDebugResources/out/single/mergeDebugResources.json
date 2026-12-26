@@ -1,34 +1,38 @@
 [
     {
-        "merged": "com.example.lantv.app-debug-35:/drawable_ic_launcher.xml.flat",
-        "source": "com.example.lantv.app-main-37:/drawable/ic_launcher.xml"
+        "merged": "com.example.lantv.app-debug-36:/layout_activity_browse.xml.flat",
+        "source": "com.example.lantv.app-main-38:/layout/activity_browse.xml"
     },
     {
-        "merged": "com.example.lantv.app-debug-35:/layout_activity_player.xml.flat",
-        "source": "com.example.lantv.app-main-37:/layout/activity_player.xml"
+        "merged": "com.example.lantv.app-debug-36:/layout_activity_connect.xml.flat",
+        "source": "com.example.lantv.app-main-38:/layout/activity_connect.xml"
     },
     {
-        "merged": "com.example.lantv.app-debug-35:/layout_item_server.xml.flat",
-        "source": "com.example.lantv.app-main-37:/layout/item_server.xml"
+        "merged": "com.example.lantv.app-debug-36:/drawable_ic_launcher.xml.flat",
+        "source": "com.example.lantv.app-main-38:/drawable/ic_launcher.xml"
     },
     {
-        "merged": "com.example.lantv.app-debug-35:/drawable_tv_banner.xml.flat",
-        "source": "com.example.lantv.app-main-37:/drawable/tv_banner.xml"
+        "merged": "com.example.lantv.app-debug-36:/drawable_tv_banner.xml.flat",
+        "source": "com.example.lantv.app-main-38:/drawable/tv_banner.xml"
     },
     {
-        "merged": "com.example.lantv.app-debug-35:/layout_activity_connect.xml.flat",
-        "source": "com.example.lantv.app-main-37:/layout/activity_connect.xml"
+        "merged": "com.example.lantv.app-debug-36:/drawable_focus_bg.xml.flat",
+        "source": "com.example.lantv.app-main-38:/drawable/focus_bg.xml"
     },
     {
-        "merged": "com.example.lantv.app-debug-35:/drawable_focus_bg.xml.flat",
-        "source": "com.example.lantv.app-main-37:/drawable/focus_bg.xml"
+        "merged": "com.example.lantv.app-debug-36:/layout_activity_player.xml.flat",
+        "source": "com.example.lantv.app-main-38:/layout/activity_player.xml"
     },
     {
-        "merged": "com.example.lantv.app-debug-35:/layout_item_media.xml.flat",
-        "source": "com.example.lantv.app-main-37:/layout/item_media.xml"
+        "merged": "com.example.lantv.app-debug-36:/layout_item_media.xml.flat",
+        "source": "com.example.lantv.app-main-38:/layout/item_media.xml"
     },
     {
-        "merged": "com.example.lantv.app-debug-35:/layout_activity_browse.xml.flat",
-        "source": "com.example.lantv.app-main-37:/layout/activity_browse.xml"
+        "merged": "com.example.lantv.app-debug-36:/layout_item_server.xml.flat",
+        "source": "com.example.lantv.app-main-38:/layout/item_server.xml"
+    },
+    {
+        "merged": "com.example.lantv.app-debug-36:/layout_dialog_add_server.xml.flat",
+        "source": "com.example.lantv.app-main-38:/layout/dialog_add_server.xml"
     }
 ]
