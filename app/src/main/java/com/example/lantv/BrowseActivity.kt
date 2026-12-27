@@ -10,9 +10,15 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.lantv.db.AppDatabase
 import com.example.lantv.db.PlaybackProgress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -24,6 +30,9 @@ class BrowseActivity : AppCompatActivity() {
         const val EXTRA_PORT = "port"
         const val EXTRA_NAME = "name"
         private const val DEFAULT_PORT = 8765
+        private const val CLEANUP_MAX_ATTEMPTS = 3
+        private const val CLEANUP_RETRY_DELAY_MS = 500L
+        private const val REFRESH_INTERVAL_MS = 10_000L
     }
 
     private lateinit var baseUrl: String
@@ -36,6 +45,8 @@ class BrowseActivity : AppCompatActivity() {
     private val entries = mutableListOf<MediaEntry>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var adapter: MediaAdapter
+    private var refreshJob: Job? = null
+    private var cleanupRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,39 +86,111 @@ class BrowseActivity : AppCompatActivity() {
         }
     }
 
-    /** Deletes playback-progress rows for movies that no longer exist on the server:
-     *  direct children of the folder just listed that are missing from it, plus rows
-     *  whose parent subfolder was deleted. Called after every successful listing, so
-     *  cleanup happens as soon as the affected folder is browsed. */
-    private fun pruneStaleProgress(rel: String, listed: List<MediaEntry>) {
-        val prefix = if (rel.isEmpty()) "$host:" else "$host:$rel/"
-        // Range end = prefix with its last char incremented: everything in the
-        // half-open range [prefix, prefixEnd) starts with `prefix`.
-        val prefixEnd = prefix.dropLast(1) + (prefix.last().code + 1).toChar()
-        val currentIds = listed.filter { !it.isDir }.map { "$host:${it.path}" }.toSet()
-        val dirNames = listed.filter { it.isDir }
-            .map { it.path.removePrefix(rel).trimStart('/') }
-            .toSet()
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    val dao = AppDatabase.get(this@BrowseActivity).playbackProgressDao()
-                    val stale = dao.getIdsStartingWith(prefix, prefixEnd).filter { id ->
-                        val rest = id.removePrefix(prefix)
-                        if (rest.contains('/')) {
-                            // Row belongs to a subfolder of this one: keep it only if
-                            // that subfolder still exists at this level.
-                            rest.substringBefore('/') in dirNames
-                        } else {
-                            id !in currentIds
-                        }
-                    }
-                    stale.forEach { dao.delete(it) }
+    /** Recursively enumerates every file under the server's library root and
+     *  deletes DB rows for movies that no longer exist — including movies inside
+     *  existing subfolders and rows whose whole folder was deleted.
+     *
+     *  All-or-nothing: nothing is deleted unless the *entire* scan succeeds (any
+     *  unreadable folder aborts the attempt). Failed attempts are retried up to
+     *  [CLEANUP_MAX_ATTEMPTS] times with a short delay; if all attempts fail,
+     *  cleanup is silently abandoned.
+     *
+     *  [cleanupRunning] guarantees only one scan/cleanup happens at a time —
+     *  including the one triggered by the initial root listing on connection. */
+    private suspend fun runLibraryCleanup() {
+        if (cleanupRunning) return
+        cleanupRunning = true
+        try {
+            for (attempt in 1..CLEANUP_MAX_ATTEMPTS) {
+                try {
+                    val existingIds = withContext(Dispatchers.IO) { scanLibraryMovieIds() }
+                    withContext(Dispatchers.IO) { deleteStaleProgress(existingIds) }
+                    return // success — cleanup done
+                } catch (e: CancellationException) {
+                    throw e // activity destroyed — don't retry
+                } catch (e: Exception) {
+                    if (attempt == CLEANUP_MAX_ATTEMPTS) return // abandon silently
+                    delay(CLEANUP_RETRY_DELAY_MS)
                 }
-            } catch (e: Exception) {
-                // Cleanup is best-effort; never block browsing on it.
+            }
+        } finally {
+            cleanupRunning = false
+        }
+    }
+
+    /** Fires on every resume of this activity: refreshes immediately, then repeats
+     *  the full scan + cleanup + directory refresh every [REFRESH_INTERVAL_MS].
+     *  Cycles are paced from their own start time; if a cycle overruns the
+     *  interval, missed ticks are skipped (next cycle starts immediately) and
+     *  scans can never overlap. Cancelled in onPause so nothing runs while
+     *  PlayerActivity is foreground. */
+    private fun startPeriodicRefresh() {
+        if (refreshJob?.isActive == true) return
+        refreshJob = scope.launch {
+            while (isActive) {
+                val cycleStart = System.nanoTime()
+                runLibraryCleanup()
+                refreshCurrentDirectory()
+                val elapsedMs = (System.nanoTime() - cycleStart) / 1_000_000
+                val remainingMs = REFRESH_INTERVAL_MS - elapsedMs
+                if (remainingMs > 0) delay(remainingMs)
             }
         }
+    }
+
+    /** Re-fetches the folder currently on screen and swaps the grid contents,
+     *  preserving the user's scroll/focus position. Suspends the caller, so it
+     *  is cancelled together with the periodic loop in onPause. Fetch errors are
+     *  ignored — the next cycle retries (and cleanup stays all-or-nothing).
+     *  The response is discarded if the user navigated elsewhere meanwhile. */
+    private suspend fun refreshCurrentDirectory() {
+        val list = findViewById<RecyclerView>(R.id.list)
+        val focusedPos = list.focusedPosition()
+        val rel = currentRel // captured before the request; re-checked after
+        val result = try {
+            withContext(Dispatchers.IO) { ApiClient.browse(baseUrl, rel) }
+        } catch (e: CancellationException) {
+            throw e // cancellation must propagate, not be swallowed
+        } catch (e: Exception) {
+            return // keep showing the stale listing until the next cycle
+        }
+        if (rel != currentRel) return // navigated away while fetching — drop it
+        entries.clear()
+        entries.addAll(result)
+        adapter.notifyDataSetChanged()
+        emptyView.visibility = if (entries.isEmpty()) TextView.VISIBLE else TextView.GONE
+        list.post { list.restoreFocus(focusedPos) }
+    }
+
+    /** BFS over the server's folder tree via the browse API. Throws on the first
+     *  folder that cannot be listed, which aborts the whole cleanup attempt.
+     *  Checks for cancellation between directory requests so a cancelled scan
+     *  stops immediately instead of walking the remaining folders. */
+    private suspend fun scanLibraryMovieIds(): Set<String> {
+        val ids = mutableSetOf<String>()
+        val pending = ArrayDeque<String>()
+        pending.addLast("")
+        while (pending.isNotEmpty()) {
+            currentCoroutineContext().ensureActive()
+            val rel = pending.removeFirst()
+            for (entry in ApiClient.browse(baseUrl, rel)) {
+                if (entry.isDir) pending.addLast(entry.path)
+                else ids.add("$host:${entry.path}")
+            }
+        }
+        return ids
+    }
+
+    /** Deletes every row for this host whose movie_id is not in [existingIds]. */
+    private suspend fun deleteStaleProgress(existingIds: Set<String>) {
+        val dao = AppDatabase.get(this@BrowseActivity).playbackProgressDao()
+        val prefix = "$host:"
+        // Range end = prefix with its last char incremented: the half-open range
+        // [prefix, prefixEnd) covers exactly the IDs that start with `prefix`.
+        val prefixEnd = prefix.dropLast(1) + (prefix.last().code + 1).toChar()
+        val stale = dao.getIdsStartingWith(prefix, prefixEnd).filter { it !in existingIds }
+        // Chunked to stay under SQLite's host-parameter limit (~999).
+        stale.chunked(400).forEach { dao.deleteByIds(it) }
     }
 
     /** Offers "Continue" (resuming from the saved position) when the movie was
@@ -159,8 +242,10 @@ class BrowseActivity : AppCompatActivity() {
                 val result = withContext(Dispatchers.IO) { ApiClient.browse(baseUrl, rel) }
                 entries.clear()
                 entries.addAll(result)
-                // Drop progress records for movies of this folder that no longer exist.
-                pruneStaleProgress(rel, entries)
+                // Library root browsed: drop records for movies that no longer exist.
+                // runLibraryCleanup's overlap guard keeps this from duplicating the
+                // periodic loop's first cycle.
+                if (rel.isEmpty()) runLibraryCleanup()
                 adapter.notifyDataSetChanged()
                 emptyView.visibility = if (entries.isEmpty()) TextView.VISIBLE else TextView.GONE
                 findViewById<RecyclerView>(R.id.list).post {
@@ -183,6 +268,35 @@ class BrowseActivity : AppCompatActivity() {
         } else {
             navigateTo(currentRel.substringBeforeLast("/", ""))
         }
+    }
+
+    /** Adapter position of the currently focused grid item, or -1. Used to keep
+     *  the user's place while periodic refreshes swap the listing underneath. */
+    private fun RecyclerView.focusedPosition(): Int {
+        for (i in 0 until childCount) {
+            if (getChildAt(i).isFocused) return getChildAdapterPosition(getChildAt(i))
+        }
+        return -1
+    }
+
+    /** Re-focuses the grid item at [pos] after a refresh; if that item no longer
+     *  exists, falls back to whatever focus the layout picks naturally. */
+    private fun RecyclerView.restoreFocus(pos: Int) {
+        if (pos < 0 || adapter == null || pos >= adapter!!.itemCount) return
+        post {
+            findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        startPeriodicRefresh()
+    }
+
+    override fun onPause() {
+        refreshJob?.cancel()
+        refreshJob = null
+        super.onPause()
     }
 
     override fun onDestroy() {

@@ -35,7 +35,9 @@ class PlayerActivity : AppCompatActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val saveHandler = Handler(Looper.getMainLooper())
 
-    /** Fires every second during playback and writes the current position to the DB. */
+    /** Fires every second during playback and writes the current position to the
+     *  DB. Started/stopped via [onIsPlayingChanged] and [onPause]; the runnable
+     *  reposts itself only while it is scheduled. */
     private val saveTick = object : Runnable {
         override fun run() {
             val p = player
@@ -51,6 +53,17 @@ class PlayerActivity : AppCompatActivity() {
             }
             saveHandler.postDelayed(this, SAVE_INTERVAL_MS)
         }
+    }
+
+    /** Schedules the save tick unless it is already scheduled (no duplicates). */
+    private fun startSaveTick() {
+        if (!saveHandler.hasCallbacks(saveTick)) {
+            saveHandler.postDelayed(saveTick, SAVE_INTERVAL_MS)
+        }
+    }
+
+    private fun stopSaveTick() {
+        saveHandler.removeCallbacks(saveTick)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,13 +99,18 @@ class PlayerActivity : AppCompatActivity() {
                     savePosition(0L)
                 }
             }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Run the 1-second position-saving timer only while actually
+                // playing; stop it on pause, buffering end, or completion.
+                if (isPlaying) startSaveTick() else stopSaveTick()
+            }
         })
         exo.setMediaItem(MediaItem.fromUri(url))
         exo.prepare()
         exo.playWhenReady = true
         if (startPositionMs > 0) exo.seekTo(startPositionMs)
-
-        saveHandler.postDelayed(saveTick, SAVE_INTERVAL_MS)
+        // The save tick is started by onIsPlayingChanged once playback begins.
     }
 
     private fun savePosition(positionMs: Long) {
@@ -105,8 +123,23 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPause() {
+        // Pause whenever the activity loses foreground focus, whatever caused it.
+        // ExoPlayer is NOT released here: it stays prepared and the user must
+        // press Play to resume. The position is persisted so progress survives.
+        // STATE_ENDED is special: currentPosition equals the duration there, and
+        // the completed state means position 0 (same as the playback listener).
+        val p = player
+        if (p != null) {
+            savePosition(if (p.playbackState == Player.STATE_ENDED) 0L else p.currentPosition)
+            p.pause()
+        }
+        stopSaveTick()
+        super.onPause()
+    }
+
     override fun onDestroy() {
-        saveHandler.removeCallbacks(saveTick)
+        stopSaveTick()
         player?.release()
         player = null
         super.onDestroy()

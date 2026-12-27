@@ -31,6 +31,11 @@ interface PlaybackProgressDao {
     @Query("DELETE FROM playback_progress WHERE movie_id = :movieId")
     suspend fun delete(movieId: String)
 
+    /** Batch delete used by the library cleanup; kept in chunks by the caller
+     *  to stay under SQLite's host-parameter limit. */
+    @Query("DELETE FROM playback_progress WHERE movie_id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
     /** All movie_ids in the half-open range [prefix, prefixEnd) — i.e. everything
      *  starting with [prefix]. Range scan avoids LIKE-wildcard escaping issues. */
     @Query("SELECT movie_id FROM playback_progress WHERE movie_id >= :prefix AND movie_id < :prefixEnd")

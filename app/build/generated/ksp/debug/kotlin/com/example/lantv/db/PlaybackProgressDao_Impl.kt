@@ -2,6 +2,7 @@ package com.example.lantv.db
 
 import androidx.room.EntityInsertAdapter
 import androidx.room.RoomDatabase
+import androidx.room.util.appendPlaceholders
 import androidx.room.util.performSuspending
 import androidx.sqlite.SQLiteStatement
 import javax.`annotation`.processing.Generated
@@ -14,6 +15,7 @@ import kotlin.collections.List
 import kotlin.collections.MutableList
 import kotlin.collections.mutableListOf
 import kotlin.reflect.KClass
+import kotlin.text.StringBuilder
 
 @Generated(value = ["androidx.room.RoomProcessor"])
 @Suppress(names = ["UNCHECKED_CAST", "DEPRECATION", "REDUNDANT_PROJECTION", "REMOVAL"])
@@ -92,6 +94,28 @@ public class PlaybackProgressDao_Impl(
       try {
         var _argIndex: Int = 1
         _stmt.bindText(_argIndex, movieId)
+        _stmt.step()
+      } finally {
+        _stmt.close()
+      }
+    }
+  }
+
+  public override suspend fun deleteByIds(ids: List<String>) {
+    val _stringBuilder: StringBuilder = StringBuilder()
+    _stringBuilder.append("DELETE FROM playback_progress WHERE movie_id IN (")
+    val _inputSize: Int = ids.size
+    appendPlaceholders(_stringBuilder, _inputSize)
+    _stringBuilder.append(")")
+    val _sql: String = _stringBuilder.toString()
+    return performSuspending(__db, false, true) { _connection ->
+      val _stmt: SQLiteStatement = _connection.prepare(_sql)
+      try {
+        var _argIndex: Int = 1
+        for (_item: String in ids) {
+          _stmt.bindText(_argIndex, _item)
+          _argIndex++
+        }
         _stmt.step()
       } finally {
         _stmt.close()
